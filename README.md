@@ -20,7 +20,7 @@ checked in. Fetch them once:
 ./scripts/setup.sh
 ```
 
-This creates a Python venv, downloads `whistle.cact` and `libneedle.a` for
+This downloads `whistle.cact` and `libneedle.a` for
 `macos-arm64`, installs the C header into `Sources/CNeedle/include/`, and
 generates `vendor/test.wav` for the integration test.
 
