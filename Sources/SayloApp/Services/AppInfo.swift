@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SayloCore
 
 /// Small read-only facts the UI displays instead of hardcoded strings.
 enum AppInfo {
@@ -10,14 +11,10 @@ enum AppInfo {
         return short
     }
 
-    /// On-disk size of the bundled speech model, or `nil` when it is missing.
+    /// On-disk size of the cached Parakeet model, or `nil` when it has not been
+    /// downloaded yet.
     static var modelSize: String? {
-        guard let url = Bundle.main.url(forResource: "whistle", withExtension: "cact"),
-              let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-              let bytes = (attributes[.size] as? NSNumber)?.int64Value,
-              bytes > 0 else {
-            return nil
-        }
+        guard let bytes = ParakeetEngine.modelSizeOnDisk else { return nil }
         return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 

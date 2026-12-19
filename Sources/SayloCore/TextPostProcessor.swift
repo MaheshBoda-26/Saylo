@@ -1,6 +1,6 @@
 import Foundation
 
-/// Rule-based cleanup applied to raw Whistle output before insertion.
+/// Rule-based cleanup applied to raw Parakeet output before insertion.
 public struct TextPostProcessor: Sendable {
     /// Case-insensitive whole-word replacements, e.g. ["salo": "Saylo"].
     public var replacements: [String: String]

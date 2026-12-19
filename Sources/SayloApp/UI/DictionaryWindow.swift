@@ -106,7 +106,7 @@ public struct DictionaryContentView: View {
                 headline: "Saylo spells the way",
                 accentWord: "you",
                 headlineSuffix: "do.",
-                copy: "Correct a spelling once or add it here manually, so your personal terms, company jargon, or uncommon names are prioritized during Whistle search.",
+                copy: "Correct a spelling once or add it here manually, so your personal terms, company jargon, or uncommon names are prioritized during transcription.",
                 ctaTitle: "+ Add new word",
                 chips: quickChips
             ) {
@@ -186,7 +186,7 @@ public struct DictionaryContentView: View {
     }
 
     private func isTechnical(_ entry: DictionaryEntry) -> Bool {
-        // Technical = Whistle-bias keywords: multi-word or camel/capitalized terms
+        // Technical = model-bias keywords: multi-word or camel/capitalized terms
         entry.phrase.contains(" ") || entry.phrase.contains(where: { $0.isUppercase })
     }
 }
@@ -198,7 +198,7 @@ private enum DictionaryTab: String, CaseIterable, Identifiable {
         switch self {
         case .all: return "All"
         case .personal: return "Personal"
-        case .technical: return "Technical (Whistle Bias)"
+        case .technical: return "Technical (Model Bias)"
         }
     }
 }

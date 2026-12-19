@@ -10,9 +10,9 @@ public final class DictationController: ObservableObject {
 
     // Dependencies
     private let audioRecorder: AudioRecorder
-    /// `nil` when the speech model could not be loaded at launch. The app still
-    /// runs — the UI reports the problem instead of terminating.
-    private let whistleEngine: WhistleEngine?
+    /// Loaded asynchronously after launch. `nil` while the model is still
+    /// downloading/loading or when loading failed.
+    private var parakeetEngine: ParakeetEngine?
     private let textInserter: TextInserter
     private let dictionaryStore: DictionaryStore
     private let historyStore: HistoryStore
@@ -23,8 +23,12 @@ public final class DictationController: ObservableObject {
     @Published public private(set) var audioLevel: Float = 0
     @Published public private(set) var recordingDuration: TimeInterval = 0
     @Published public private(set) var lastError: String?
-    /// Non-nil when the app started without a usable speech engine.
+    /// Non-nil when the app could not load the speech engine.
     @Published public private(set) var startupError: String?
+    /// True while the Parakeet weights are downloading, loading, or warming up.
+    @Published public private(set) var isPreparingSpeechModel = false
+    /// Download/compile progress (0...1) while preparing; `nil` for cached loads.
+    @Published public private(set) var modelLoadProgress: Double?
 
     // Timer for updating duration
     private var durationTimer: Timer?
@@ -65,7 +69,6 @@ public final class DictationController: ObservableObject {
 
     public init(
         audioRecorder: AudioRecorder,
-        whistleEngine: WhistleEngine?,
         textInserter: TextInserter,
         dictionaryStore: DictionaryStore,
         historyStore: HistoryStore,
@@ -73,7 +76,6 @@ public final class DictationController: ObservableObject {
         startupError: String? = nil
     ) {
         self.audioRecorder = audioRecorder
-        self.whistleEngine = whistleEngine
         self.textInserter = textInserter
         self.dictionaryStore = dictionaryStore
         self.historyStore = historyStore
@@ -81,11 +83,48 @@ public final class DictationController: ObservableObject {
         self.startupError = startupError
     }
 
+    /// Downloads Parakeet on first run (cached afterwards), loads the Core ML
+    /// models into memory, and warms up the Neural Engine pipeline.
+    public func prepareSpeechEngine() async {
+        guard parakeetEngine == nil, !isPreparingSpeechModel else { return }
+
+        isPreparingSpeechModel = true
+        startupError = nil
+        if !ParakeetEngine.isModelCached { modelLoadProgress = 0 }
+
+        defer {
+            isPreparingSpeechModel = false
+            modelLoadProgress = nil
+        }
+
+        do {
+            let engine = try await ParakeetEngine.load { [weak self] progress in
+                Task { @MainActor [weak self] in
+                    guard let self, self.isPreparingSpeechModel else { return }
+                    self.modelLoadProgress = progress.fractionCompleted
+                }
+            }
+            try? await engine.warmUp()
+            parakeetEngine = engine
+        } catch {
+            startupError = "The speech model could not be loaded: \(error.localizedDescription)"
+        }
+    }
+
     // MARK: - Public Actions
 
     public func startRecording() {
         guard state == .idle else { return }
         lastError = nil
+
+        guard parakeetEngine != nil else {
+            if isPreparingSpeechModel {
+                lastError = "The speech model is still loading."
+            } else {
+                handleError(ParakeetError.engine("the speech model is unavailable"))
+            }
+            return
+        }
 
         do {
             try audioRecorder.start()
@@ -182,8 +221,8 @@ public final class DictationController: ObservableObject {
 
     private func transcribeAndInsert() async {
         do {
-            guard let whistleEngine else {
-                throw WhistleError.modelNotFound("the speech model is unavailable")
+            guard let parakeetEngine else {
+                throw ParakeetError.engine("the speech model is unavailable")
             }
 
             // Get keywords for biasing
@@ -201,7 +240,7 @@ public final class DictationController: ObservableObject {
             let appBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
 
             // Transcribe
-            let transcript = try await whistleEngine.transcribe(
+            let transcript = try await parakeetEngine.transcribe(
                 currentRecording,
                 language: language,
                 keywords: keywords

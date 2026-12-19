@@ -194,7 +194,7 @@ private struct SayloSidebar: View {
 
             VStack(spacing: 2) {
                 if tab == .dictation {
-                    WhistleEngineCard()
+                    ParakeetEngineCard()
                         .padding(.bottom, 10)
                 }
                 Divider()
@@ -343,21 +343,21 @@ private struct SidebarFooterRow: View {
     }
 }
 
-private struct WhistleEngineCard: View {
+private struct ParakeetEngineCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DesignSystem.Spacing.s1 + 2) {
             HStack(spacing: DesignSystem.Spacing.s2) {
                 Circle()
                     .fill(DesignSystem.Color.accent)
                     .frame(width: 6, height: 6)
-                Text("Whistle Engine 100% Local")
+                Text("NVIDIA Parakeet 100% Local")
                     .font(DesignSystem.Typography.sans(
                         DesignSystem.Typography.xs,
                         weight: DesignSystem.Typography.weightSemibold
                     ))
                     .foregroundStyle(DesignSystem.Color.ink)
             }
-            Text("Zero cloud delay or subscription fees. Runs directly on your M2.")
+            Text("Runs on-device with the Neural Engine. Zero cloud delay or subscription fees.")
                 .font(DesignSystem.Typography.sans(DesignSystem.Typography.xs))
                 .lineSpacing(2)
                 .foregroundStyle(DesignSystem.Color.muted)
@@ -391,6 +391,8 @@ private struct DictationHomeView: View {
 
                     if let startupError = dictationController.startupError {
                         StartupErrorBanner(message: startupError)
+                    } else if dictationController.isPreparingSpeechModel {
+                        ModelLoadingBanner(progress: dictationController.modelLoadProgress)
                     }
 
                     VStack(alignment: .leading, spacing: DesignSystem.Spacing.s3) {
@@ -570,6 +572,43 @@ private struct EmptyTimelineView: View {
         }
         .padding(.vertical, DesignSystem.Spacing.s8)
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Shown while the Parakeet weights are downloading/loading after launch.
+private struct ModelLoadingBanner: View {
+    let progress: Double?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: DesignSystem.Spacing.s3) {
+            ProgressView()
+                .controlSize(.small)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Preparing NVIDIA Parakeet")
+                    .font(DesignSystem.Typography.sans(
+                        DesignSystem.Typography.sm,
+                        weight: DesignSystem.Typography.weightSemibold
+                    ))
+                    .foregroundStyle(DesignSystem.Color.ink)
+                Text(statusText)
+                    .font(DesignSystem.Typography.sans(DesignSystem.Typography.sm))
+                    .foregroundStyle(DesignSystem.Color.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(DesignSystem.Spacing.s4)
+        .background(DesignSystem.Color.accent.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: DesignSystem.Radius.md))
+    }
+
+    private var statusText: String {
+        guard let progress else {
+            return "Loading the on-device speech model…"
+        }
+        if progress >= 1 {
+            return "Finishing model setup…"
+        }
+        return "Downloading speech model… \(Int((progress * 100).rounded()))%"
     }
 }
 

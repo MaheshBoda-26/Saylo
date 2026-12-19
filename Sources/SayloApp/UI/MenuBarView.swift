@@ -27,7 +27,7 @@ public struct MenuBarView: View {
                             weight: DesignSystem.Typography.weightSemibold
                         ))
                         .foregroundStyle(DesignSystem.Color.ink)
-                    Text("Whistle STT · \(statusText)")
+                    Text("Parakeet STT · \(statusText)")
                         .font(DesignSystem.Typography.mono(DesignSystem.Typography.micro))
                         .foregroundStyle(DesignSystem.Color.muted)
                 }
@@ -133,6 +133,7 @@ public struct MenuBarView: View {
     }
 
     private var statusText: String {
+        if dictationController.isPreparingSpeechModel { return "Loading model" }
         switch dictationController.state {
         case .idle: return "Ready"
         case .recording: return "Listening"
@@ -143,6 +144,7 @@ public struct MenuBarView: View {
     }
 
     private var statusDot: SwiftUI.Color {
+        if dictationController.isPreparingSpeechModel { return DesignSystem.Color.accent }
         switch dictationController.state {
         case .idle: return DesignSystem.Color.accent
         case .recording: return DesignSystem.Color.danger

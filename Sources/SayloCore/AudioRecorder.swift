@@ -1,7 +1,7 @@
 @preconcurrency import AVFoundation
 import Foundation
 
-/// Captures the default microphone and converts it to 16 kHz mono Float32 for Whistle.
+/// Captures the default microphone and converts it to 16 kHz mono Float32 for Parakeet.
 public final class AudioRecorder: @unchecked Sendable {
     public enum RecorderError: Error, LocalizedError {
         case noInputDevice

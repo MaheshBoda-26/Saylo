@@ -125,7 +125,7 @@ public final class DictionaryStore: ObservableObject {
 
     // MARK: - Engine Integration
 
-    /// Returns keywords for Whistle's `keywords` parameter (biasing).
+    /// Returns keywords for Parakeet decode-time vocabulary biasing.
     /// Limited to a reasonable count to avoid model drift.
     public func getKeywordsForBiasing(maxCount: Int = 50) -> [String] {
         return Array(keywordsForBiasing.prefix(maxCount))

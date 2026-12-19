@@ -5,7 +5,7 @@ import DesignSystem
 @main
 struct SayloApp: App {
     // Core services
-    // NOTE: audioRecorder / whistleEngine / textInserter are owned by
+    // NOTE: audioRecorder / parakeetEngine / textInserter are owned by
     // DictationController — do not also hold StateObject copies here.
     // JSONStore and HotkeyMonitor are deliberately absent too: they are
     // retained by the stores and the coordinator below, and a second
@@ -35,32 +35,16 @@ struct SayloApp: App {
         let perms = PermissionsManager()
         let monitor = HotkeyMonitor()
 
-        // A missing or unreadable model used to terminate the app with no
-        // window and no explanation. Keep the UI alive and report it instead.
-        let engine: WhistleEngine?
-        let startupError: String?
-        if let modelURL = Self.locateModel() {
-            do {
-                engine = try WhistleEngine(modelURL: modelURL)
-                startupError = nil
-            } catch {
-                engine = nil
-                startupError = "The speech model could not be loaded: \(error.localizedDescription)"
-            }
-        } else {
-            engine = nil
-            startupError = "The speech model (whistle.cact) is missing from the app bundle."
-        }
-
-        // Initialize dictation controller
+        // Initialize dictation controller. The Parakeet model loads
+        // asynchronously after launch: cached weights are read from disk, and
+        // the first run downloads them into FluidAudio's Application Support
+        // cache before warming up the Neural Engine pipeline.
         let dController = DictationController(
             audioRecorder: AudioRecorder(),
-            whistleEngine: engine,
             textInserter: TextInserter(),
             dictionaryStore: dictStore,
             historyStore: histStore,
-            preferencesStore: pStore,
-            startupError: startupError
+            preferencesStore: pStore
         )
 
         self._dictionaryStore = StateObject(wrappedValue: dictStore)
@@ -76,23 +60,9 @@ struct SayloApp: App {
             hotkeyMonitor: monitor
         )
 
-        // Warm up the engine
-        if let engine {
-            Task {
-                try? await engine.warmUp()
-            }
+        Task { @MainActor in
+            await dController.prepareSpeechEngine()
         }
-    }
-
-    /// Bundle first: a Finder-launched `.app` has `/` as its working directory,
-    /// so the relative path only helps `swift run` from the package root.
-    private static func locateModel() -> URL? {
-        if let bundled = Bundle.main.url(forResource: "whistle", withExtension: "cact") {
-            return bundled
-        }
-        let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent("vendor/whistle.cact")
-        return FileManager.default.fileExists(atPath: local.path) ? local : nil
     }
 
     var body: some Scene {

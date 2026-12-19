@@ -62,7 +62,7 @@ public struct SettingsWindow: View {
                         .font(DesignSystem.Typography.mono(DesignSystem.Typography.micro))
                         .foregroundStyle(DesignSystem.Color.muted)
                     if let modelSize = AppInfo.modelSize {
-                        Text("Cactus Whistle · \(modelSize)")
+                        Text("NVIDIA Parakeet · \(modelSize)")
                             .font(DesignSystem.Typography.mono(DesignSystem.Typography.micro))
                             .foregroundStyle(DesignSystem.Color.accent)
                     }
@@ -90,8 +90,8 @@ public struct SettingsWindow: View {
                         SystemPane()
                     case .microphone:
                         MicrophonePane()
-                    case .whistle:
-                        WhistlePane()
+                    case .engine:
+                        EnginePane()
                     case .permissions:
                         PermissionsPane()
                     }
@@ -122,7 +122,7 @@ public struct SettingsWindow: View {
 }
 
 private enum PaperSettingsTab: String, CaseIterable, Identifiable {
-    case general, system, microphone, whistle, permissions
+    case general, system, microphone, engine, permissions
     var id: String { rawValue }
 
     var title: String {
@@ -130,7 +130,7 @@ private enum PaperSettingsTab: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .system: return "System"
         case .microphone: return "Microphone"
-        case .whistle: return "Whistle Engine"
+        case .engine: return "Parakeet Engine"
         case .permissions: return "Permissions"
         }
     }
@@ -140,7 +140,7 @@ private enum PaperSettingsTab: String, CaseIterable, Identifiable {
         case .general: return "⚙"
         case .system: return "💻"
         case .microphone: return "🎙"
-        case .whistle: return "⚡"
+        case .engine: return "⚡"
         case .permissions: return "🔒"
         }
     }
@@ -308,7 +308,7 @@ private struct MicrophonePane: View {
     }
 }
 
-private struct WhistlePane: View {
+private struct EnginePane: View {
     @EnvironmentObject private var dictionaryStore: DictionaryStore
 
     var body: some View {
@@ -316,12 +316,13 @@ private struct WhistlePane: View {
             PaneTitle("On-Device Engine")
             SayloGroupCard {
                 PaperRow(label: "Model") {
-                    Text(AppInfo.modelSize.map { "whistle.cact · \($0)" } ?? "whistle.cact · missing")
+                    Text(AppInfo.modelSize.map { "Parakeet TDT 0.6B v3 · \($0)" }
+                        ?? "Parakeet TDT 0.6B v3 · not downloaded")
                         .font(DesignSystem.Typography.mono(DesignSystem.Typography.sm))
-                        .foregroundStyle(AppInfo.modelSize == nil ? DesignSystem.Color.danger : DesignSystem.Color.ink)
+                        .foregroundStyle(AppInfo.modelSize == nil ? DesignSystem.Color.muted : DesignSystem.Color.ink)
                 }
                 PaperRow(label: "Languages", showDivider: false) {
-                    Text("en, de, fr, es, it, nl, pl")
+                    Text("25 European languages · auto-detect")
                         .font(DesignSystem.Typography.mono(DesignSystem.Typography.sm))
                         .foregroundStyle(DesignSystem.Color.muted)
                 }
