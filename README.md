@@ -2,10 +2,12 @@
 
 Push-to-talk dictation for macOS. Hold a key anywhere, speak, release — the
 cleaned-up text lands at your cursor. Speech recognition runs entirely on your
-Mac with Cactus **Whistle**, so audio never leaves the machine.
+Mac with NVIDIA **Parakeet TDT 0.6B v3** via FluidAudio's Core ML / Apple
+Neural Engine pipeline, so audio never leaves the machine.
 
 ## Requirements
 
+- Apple Silicon Mac (Parakeet runs on the Neural Engine)
 - macOS 14 (Sonoma) or later
 - Swift 6.0 toolchain (the package declares `swift-tools-version:6.0`)
 - Xcode 16 **or** the standalone Swift 6 toolchain — `#Preview` macros are not
@@ -13,16 +15,16 @@ Mac with Cactus **Whistle**, so audio never leaves the machine.
 
 ## Setup
 
-The speech model and the static engine library live in `vendor/`, which is not
-checked in. Fetch them once:
+Generate the test fixture once:
 
 ```sh
 ./scripts/setup.sh
 ```
 
-This copies the bundled `whistle.cact` model, downloads `libneedle.a` for
-`macos-arm64`, installs the C header into `Sources/CNeedle/include/`, and
-generates `vendor/test.wav` for the integration test.
+Parakeet's Core ML weights are not bundled in the repo. On first launch Saylo
+downloads them from Hugging Face into
+`~/Library/Application Support/FluidAudio/Models/parakeet-tdt-0.6b-v3`
+and caches them for later launches.
 
 ## Build and run
 
@@ -56,6 +58,8 @@ Accessibility grant.
 - **Hold Fn** (or Right Option) and speak; release to transcribe and paste.
 - **Double-tap** the hotkey to latch hands-free; tap once to stop.
 - Change the key, language, pill position, and history retention in Settings.
+- Parakeet supports 25 European languages; pick one to constrain script
+  detection or leave Auto-detect on.
 - The dictionary biases recognition and corrects spellings afterwards.
 
 ## Where data lives
@@ -71,14 +75,13 @@ off **Save dictation history** in Settings to stop writing entries, and
 swift test
 ```
 
-The integration tests need `vendor/whistle.cact` and `vendor/test.wav`; they are
-reported as skipped, not passed, when those files are missing.
+The integration tests need the cached Parakeet model and `vendor/test.wav`;
+they are reported as skipped, not passed, when either is missing.
 
 ## Layout
 
 ```
-Sources/CNeedle    C shim + header for the Whistle engine
-Sources/SayloCore  audio capture, chunking, correction engine, text cleanup
+Sources/SayloCore  Parakeet engine wrapper, audio capture, chunking, correction engine, text cleanup
 Sources/SayloApp   SwiftUI app: windows, stores, services
 Sources/SayloCLI   record → transcribe → clean pipeline, for development
 ```

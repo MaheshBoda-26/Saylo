@@ -34,7 +34,8 @@ cp "${EXECUTABLE}" "${MACOS_DIR}/${APP_NAME}"
 RES_SRC="${PROJECT_DIR}/Sources/SayloApp/Resources"
 cp "${RES_SRC}/Info.plist" "${CONTENTS_DIR}/Info.plist"
 cp "${RES_SRC}/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"
-cp "${RES_SRC}/whistle.cact" "${RESOURCES_DIR}/whistle.cact"
+# Parakeet Core ML weights are downloaded once on first launch and cached in
+# ~/Library/Application Support/FluidAudio/Models, not bundled in the app.
 
 # Copy the design-system fonts (Inter, Instrument Serif, Geist Mono) so
 # DesignSystem.registerBundledFonts() finds them in the shipped app too.

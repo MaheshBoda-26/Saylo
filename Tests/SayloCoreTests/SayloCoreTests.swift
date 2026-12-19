@@ -57,17 +57,6 @@ import Testing
     #expect(TextPostProcessor(removingFillers: false).process("um hi") == "Um hi.")
 }
 
-@Test func parsesEngineJSON() throws {
-    let t = try WhistleEngine.parse(#"{"text":"hi","language":"en","ttft_ms":12.5,"decode_tps":900}"#)
-    #expect(t == Transcript(text: "hi", language: "en", ttftMs: 12.5))
-}
-
-@Test func unparseableEngineJSONThrows() {
-    #expect(throws: WhistleError.self) {
-        try WhistleEngine.parse("not json")
-    }
-}
-
 // MARK: - Corrections
 
 /// The regression this guards: a "word" entry maps a phrase onto itself, and the
@@ -203,15 +192,18 @@ private struct SplitMix64 {
 // These need the vendored model and clip. `vendor/` is not checked in, so the
 // tests are skipped (not silently passed) when setup.sh has not been run.
 
-private let fixturesAvailable = FileManager.default.fileExists(atPath: "vendor/whistle.cact")
+private let fixturesAvailable = ParakeetEngine.isModelCached
     && FileManager.default.fileExists(atPath: "vendor/test.wav")
 
 @Test(.enabled(if: fixturesAvailable))
 func transcribesRealClip() async throws {
-    let model = URL(fileURLWithPath: "vendor/whistle.cact")
     let clip = URL(fileURLWithPath: "vendor/test.wav")
-    let engine = try WhistleEngine(modelURL: model)
-    let t = try await engine.transcribe(try AudioRecorder.load(url: clip), keywords: ["Saylo"])
+    let engine = try await ParakeetEngine.load()
+    let t = try await engine.transcribe(
+        try AudioRecorder.load(url: clip),
+        language: "en",
+        keywords: ["Saylo"]
+    )
     #expect(t.language == "en")
     #expect(t.text.lowercased().contains("dictation test"))
 

@@ -2,7 +2,7 @@ import Foundation
 import SayloCore
 
 // Saylo developer CLI: proves the record → transcribe → clean pipeline.
-// Usage: saylo-cli [--model path/to/whistle.cact] [--file clip.wav] [--lang en]
+// Usage: saylo-cli [--models path/to/parakeet-tdt-0.6b-v3] [--file clip.wav] [--lang en]
 
 var args = CommandLine.arguments.dropFirst()
 func option(_ name: String) -> String? {
@@ -10,12 +10,12 @@ func option(_ name: String) -> String? {
     return args[args.index(after: i)]
 }
 
-let modelPath = option("--model") ?? "vendor/whistle.cact"
+let modelsPath = option("--models") ?? option("--model")
 let language = option("--lang")
 let keywords = ["Saylo"]
 let post = TextPostProcessor(replacements: ["salo": "Saylo"])
 
-func report(_ pcm: [Float], engine: WhistleEngine, gated: Bool = false) async throws {
+func report(_ pcm: [Float], engine: ParakeetEngine, gated: Bool = false) async throws {
     if gated {
         print("(silence — below the speech threshold, model not run)")
         return
@@ -26,12 +26,23 @@ func report(_ pcm: [Float], engine: WhistleEngine, gated: Bool = false) async th
     let secs = Double(pcm.count) / 16_000
     let text = post.process(t.text)
     print(text.isEmpty ? "(silence)" : "“\(text)”")
-    print(String(format: "  [%@ · audio %.1fs · ttft %.0f ms · total %.0f ms]",
-                 t.language.isEmpty ? "-" : t.language, secs, t.ttftMs, totalMs))
+    print(String(format: "  [%@ · audio %.1fs · total %.0f ms]",
+                 t.language.isEmpty ? "-" : t.language, secs, totalMs))
 }
 
 do {
-    let engine = try WhistleEngine(modelURL: URL(fileURLWithPath: modelPath))
+    let engine: ParakeetEngine
+    if let modelsPath {
+        engine = try await ParakeetEngine.load(
+            modelDirectory: URL(fileURLWithPath: modelsPath)
+        )
+    } else {
+        if !ParakeetEngine.isModelCached {
+            print("Downloading NVIDIA Parakeet TDT 0.6B v3 model (first run only)…")
+        }
+        engine = try await ParakeetEngine.load()
+    }
+
     if let file = option("--file") {
         try await report(try AudioRecorder.load(url: URL(fileURLWithPath: file)), engine: engine)
     } else {
