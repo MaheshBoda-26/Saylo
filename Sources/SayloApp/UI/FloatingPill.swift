@@ -6,6 +6,7 @@ import SayloCore
 
 /// A floating NSPanel that shows the dictation state with live waveform.
 public final class FloatingPillPanel: NSPanel {
+    private let model = PillStateModel()
     private var hostingView: NSHostingView<PillContent>?
     private var pendingHide: DispatchWorkItem?
 
@@ -30,7 +31,7 @@ public final class FloatingPillPanel: NSPanel {
     }
 
     private func setupContent() {
-        let content = PillContent(state: .idle, level: 0, duration: 0, hotkey: "fn")
+        let content = PillContent(model: model)
         let hosting = NSHostingView(rootView: content)
         hosting.frame = self.contentView?.bounds ?? .zero
         hosting.autoresizingMask = [.width, .height]
@@ -38,19 +39,18 @@ public final class FloatingPillPanel: NSPanel {
         self.hostingView = hosting
     }
 
-    /// Replaces the hosted root view. SwiftUI diffs the new value, so no
-    /// out-of-band state mutation is needed.
+    /// Updates the observed pill model in place so SwiftUI only refreshes the
+    /// changed leaves instead of rebuilding the root view at 20 Hz.
     public func updateState(_ state: DictationController.DictationState,
                             level: Float,
                             duration: TimeInterval,
                             hotkey: String) {
-        DispatchQueue.main.async { [weak self] in
-            self?.hostingView?.rootView = PillContent(
-                state: state,
-                level: level,
-                duration: duration,
-                hotkey: hotkey
-            )
+        let model = self.model
+        DispatchQueue.main.async {
+            if model.state != state { model.state = state }
+            if model.level != level { model.level = level }
+            if model.duration != duration { model.duration = duration }
+            if model.hotkey != hotkey { model.hotkey = hotkey }
         }
     }
 
@@ -108,11 +108,20 @@ public final class FloatingPillPanel: NSPanel {
 
 // MARK: - Pill Content View
 
+private final class PillStateModel: ObservableObject {
+    @Published var state: DictationController.DictationState = .idle
+    @Published var level: Float = 0
+    @Published var duration: TimeInterval = 0
+    @Published var hotkey: String = "fn"
+}
+
 private struct PillContent: View {
-    let state: DictationController.DictationState
-    let level: Float
-    let duration: TimeInterval
-    let hotkey: String
+    @ObservedObject var model: PillStateModel
+
+    private var state: DictationController.DictationState { model.state }
+    private var level: Float { model.level }
+    private var duration: TimeInterval { model.duration }
+    private var hotkey: String { model.hotkey }
 
     var body: some View {
         ZStack {

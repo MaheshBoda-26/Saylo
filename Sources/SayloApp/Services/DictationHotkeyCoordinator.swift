@@ -246,31 +246,52 @@ final class DictationHotkeyCoordinator {
         hideWorkItem?.cancel()
         hideWorkItem = nil
 
-        let panel = ensurePill()
-        panel.updateState(
-            state,
-            level: dictationController.audioLevel,
-            duration: dictationController.recordingDuration,
-            hotkey: preferencesStore.hotkey.shortLabel
-        )
-
         switch state {
         case .recording:
+            let panel = ensurePill()
+            panel.updateState(
+                state,
+                level: dictationController.audioLevel,
+                duration: dictationController.recordingDuration,
+                hotkey: preferencesStore.hotkey.shortLabel
+            )
             panel.show(at: preferencesStore.pillPosition)
             startMeter()
         case .transcribing, .inserting, .error:
+            let panel = ensurePill()
+            panel.updateState(
+                state,
+                level: dictationController.audioLevel,
+                duration: dictationController.recordingDuration,
+                hotkey: preferencesStore.hotkey.shortLabel
+            )
             panel.show(at: preferencesStore.pillPosition)
             stopMeter()
         case .idle:
             stopMeter()
             if preferencesStore.showFloatingPillAlways {
                 // Standby pill stays up between dictations.
+                let panel = ensurePill()
+                panel.updateState(
+                    state,
+                    level: dictationController.audioLevel,
+                    duration: dictationController.recordingDuration,
+                    hotkey: preferencesStore.hotkey.shortLabel
+                )
                 panel.show(at: preferencesStore.pillPosition)
-            } else if case .inserting = lastNonIdle {
-                // Let the "Pasted" confirmation linger briefly.
-                scheduleHide(after: 1.4)
-            } else {
-                scheduleHide(after: 0.3)
+            } else if let panel = pill {
+                panel.updateState(
+                    state,
+                    level: dictationController.audioLevel,
+                    duration: dictationController.recordingDuration,
+                    hotkey: preferencesStore.hotkey.shortLabel
+                )
+                if case .inserting = lastNonIdle {
+                    // Let the "Pasted" confirmation linger briefly.
+                    scheduleHide(after: 1.4)
+                } else {
+                    scheduleHide(after: 0.3)
+                }
             }
         }
 
