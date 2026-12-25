@@ -139,13 +139,16 @@ public final class HotkeyMonitor: ObservableObject {
         let flags = event.flags
         let pressed: Bool
 
-        switch config {
-        case .fn:
-            pressed = flags.contains(.maskSecondaryFn)
-        case .rightOption:
-            // Right Option is keycode 0x3D; left Option must not trigger.
-            guard event.getIntegerValueField(.keyboardEventKeycode) == 0x3D else { return }
-            pressed = flags.contains(.maskAlternate)
+        if let keyCode = config.requiredKeyCode {
+            // Single side-specific modifier key (e.g. Right Option vs Left Option).
+            // Ignore transitions from the opposite side so it never triggers or
+            // prematurely releases the active hotkey.
+            guard event.getIntegerValueField(.keyboardEventKeycode) == keyCode else { return }
+            pressed = flags.contains(config.requiredFlags)
+        } else {
+            // Fn or multi-modifier combination: active while all required flags
+            // are held simultaneously.
+            pressed = flags.contains(config.requiredFlags)
         }
 
         lock.lock()

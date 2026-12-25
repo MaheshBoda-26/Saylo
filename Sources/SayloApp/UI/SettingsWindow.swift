@@ -192,12 +192,20 @@ private struct GeneralPane: View {
             SayloGroupCard {
                 PaperRow(label: "Push-to-Talk Key") {
                     Picker("", selection: $preferencesStore.hotkey) {
-                        ForEach(HotkeyConfig.allCases) { config in
-                            Text(config.displayName).tag(config)
+                        Section("Single Keys") {
+                            ForEach(HotkeyConfig.singleKeys) { config in
+                                Text(config.displayName).tag(config)
+                            }
+                        }
+                        Section("Combinations") {
+                            ForEach(HotkeyConfig.combinations) { config in
+                                Text(config.displayName).tag(config)
+                            }
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: 260)
+                    .pickerStyle(.menu)
+                    .foregroundStyle(DesignSystem.Color.ink)
+                    .frame(width: 220)
                 }
                 PaperRow(label: "Hands-Free Mode") {
                     Toggle("", isOn: $preferencesStore.handsFreeEnabled)
