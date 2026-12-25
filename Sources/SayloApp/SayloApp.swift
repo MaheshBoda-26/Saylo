@@ -4,22 +4,22 @@ import DesignSystem
 
 @main
 struct SayloApp: App {
-    // Core services
-    // NOTE: audioRecorder / parakeetEngine / textInserter are owned by
-    // DictationController — do not also hold StateObject copies here.
-    // JSONStore and HotkeyMonitor are deliberately absent too: they are
-    // retained by the stores and the coordinator below, and a second
-    // StateObject copy would only create a second, unused instance.
-    @StateObject private var dictionaryStore: DictionaryStore
-    @StateObject private var historyStore: HistoryStore
-    @StateObject private var preferencesStore: PreferencesStore
-    @StateObject private var permissionsManager: PermissionsManager
-    @StateObject private var dictationController: DictationController
+    // Core services — plain `let` references so state updates inside these
+    // ObservableObjects never re-evaluate `SayloApp.body` (which triggered
+    // recursive scene updates on macOS 27.3.1). Child views observe them via
+    // `.environmentObject(...)`.
+    private let dictionaryStore: DictionaryStore
+    private let historyStore: HistoryStore
+    private let preferencesStore: PreferencesStore
+    private let permissionsManager: PermissionsManager
+    private let dictationController: DictationController
 
     /// Closes the hotkey → dictation → floating-pill loop.
-    /// Retained by this struct (SwiftUI creates the App once) and owns the
-    /// HotkeyMonitor.
     private let hotkeyCoordinator: DictationHotkeyCoordinator
+
+    /// Native AppKit menu bar status item + lazy popover (replaces SwiftUI
+    /// `MenuBarExtra` to avoid the macOS 27.3.1 `AppGraph` recursion bug).
+    private let menuBarController: MenuBarController
 
     init() {
         // Inter / Instrument Serif / Geist Mono must be registered before any
@@ -38,7 +38,7 @@ struct SayloApp: App {
         // Initialize dictation controller. The Parakeet model loads
         // asynchronously after launch: cached weights are read from disk, and
         // the first run downloads them into FluidAudio's Application Support
-        // cache before warming up the Neural Engine pipeline.
+        // cache.
         let dController = DictationController(
             audioRecorder: AudioRecorder(),
             textInserter: TextInserter(),
@@ -47,17 +47,25 @@ struct SayloApp: App {
             preferencesStore: pStore
         )
 
-        self._dictionaryStore = StateObject(wrappedValue: dictStore)
-        self._historyStore = StateObject(wrappedValue: histStore)
-        self._preferencesStore = StateObject(wrappedValue: pStore)
-        self._permissionsManager = StateObject(wrappedValue: perms)
-        self._dictationController = StateObject(wrappedValue: dController)
+        self.dictionaryStore = dictStore
+        self.historyStore = histStore
+        self.preferencesStore = pStore
+        self.permissionsManager = perms
+        self.dictationController = dController
 
         self.hotkeyCoordinator = DictationHotkeyCoordinator(
             dictationController: dController,
             preferencesStore: pStore,
             permissionsManager: perms,
             hotkeyMonitor: monitor
+        )
+
+        self.menuBarController = MenuBarController(
+            dictationController: dController,
+            preferencesStore: pStore,
+            historyStore: histStore,
+            dictionaryStore: dictStore,
+            permissionsManager: perms
         )
 
         Task { @MainActor in
@@ -76,10 +84,11 @@ struct SayloApp: App {
                 .environmentObject(permissionsManager)
                 .task {
                     hotkeyCoordinator.activate()
+                    menuBarController.activate()
                 }
         }
         .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
         .defaultSize(width: 1280, height: 840)
         .commands {
             AppCommands(dictationController: dictationController)
@@ -90,31 +99,8 @@ struct SayloApp: App {
             DictionaryWindow()
                 .environmentObject(dictionaryStore)
         }
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
         .defaultSize(width: 600, height: 500)
-
-        // Menu bar extra — `isInserted` removes the item from the menu bar
-        // entirely when the user turns it off, rather than leaving a blank slot.
-        MenuBarExtra(isInserted: Binding(
-            get: { preferencesStore.showMenuBarIcon },
-            set: { preferencesStore.showMenuBarIcon = $0 }
-        )) {
-            MenuBarView()
-                .environmentObject(dictationController)
-                .environmentObject(preferencesStore)
-                .environmentObject(historyStore)
-                .environmentObject(dictionaryStore)
-                .environmentObject(permissionsManager)
-        } label: {
-            Image(systemName: "waveform")
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(
-                    dictationController.state == .recording ? DesignSystem.Color.danger :
-                    dictationController.state.isActive ? DesignSystem.Color.accent :
-                    DesignSystem.Color.ink
-                )
-        }
-        .menuBarExtraStyle(.window)
     }
 }
 
