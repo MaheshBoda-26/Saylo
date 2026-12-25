@@ -82,10 +82,7 @@ struct SayloApp: App {
         .windowResizability(.contentSize)
         .defaultSize(width: 1280, height: 840)
         .commands {
-            AppCommands(
-                dictationController: dictationController,
-                preferencesStore: preferencesStore
-            )
+            AppCommands(dictationController: dictationController)
         }
 
         // Dictionary window
@@ -125,9 +122,8 @@ struct SayloApp: App {
 
 struct AppCommands: Commands {
     // NOTE: Commands do NOT inherit .environmentObject() modifiers applied to a
-    // Scene's content, so these are injected explicitly by SayloApp.body.
+    // Scene's content, so this is injected explicitly by SayloApp.body.
     let dictationController: DictationController
-    let preferencesStore: PreferencesStore
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {}

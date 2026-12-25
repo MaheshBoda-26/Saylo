@@ -82,7 +82,11 @@ public final class PreferencesStore: ObservableObject {
         if launchAtLogin {
             updateLoginItem()
         }
-        updateDockVisibility()
+        // Regular is the default policy for non-LSUIElement apps, so only
+        // call setActivationPolicy at launch when hiding from the Dock.
+        if !showInDock {
+            updateDockVisibility()
+        }
     }
 
     private func updateDockVisibility() {

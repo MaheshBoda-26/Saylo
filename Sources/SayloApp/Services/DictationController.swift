@@ -83,8 +83,9 @@ public final class DictationController: ObservableObject {
         self.startupError = startupError
     }
 
-    /// Downloads Parakeet on first run (cached afterwards), loads the Core ML
-    /// models into memory, and warms up the Neural Engine pipeline.
+    /// Downloads Parakeet on first run (cached afterwards) and loads the Core ML
+    /// models into memory. Warm-up is not run synchronously during launch so
+    /// the app becomes ready as soon as the weights finish loading.
     public func prepareSpeechEngine() async {
         guard parakeetEngine == nil, !isPreparingSpeechModel else { return }
 
@@ -98,13 +99,15 @@ public final class DictationController: ObservableObject {
         }
 
         do {
+            let progressGate = ProgressGate()
             let engine = try await ParakeetEngine.load { [weak self] progress in
+                let fraction = progress.fractionCompleted
+                guard progressGate.shouldReport(fraction) else { return }
                 Task { @MainActor [weak self] in
                     guard let self, self.isPreparingSpeechModel else { return }
-                    self.modelLoadProgress = progress.fractionCompleted
+                    self.modelLoadProgress = fraction
                 }
             }
-            try? await engine.warmUp()
             parakeetEngine = engine
         } catch {
             startupError = "The speech model could not be loaded: \(error.localizedDescription)"
@@ -356,5 +359,21 @@ public final class DictationController: ObservableObject {
     private func stopDurationTimer() {
         durationTimer?.invalidate()
         durationTimer = nil
+    }
+}
+
+/// Thread-safe throttle so FluidAudio download/compile callbacks only hop to
+/// the main actor when the displayed percentage changes.
+private final class ProgressGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lastPercent = -1
+
+    func shouldReport(_ fraction: Double) -> Bool {
+        let percent = Int((fraction * 100).rounded())
+        return lock.withLock {
+            guard percent != lastPercent else { return false }
+            lastPercent = percent
+            return true
+        }
     }
 }

@@ -57,22 +57,23 @@ public enum DesignSystem {
     }
 
     private static func bundledFontURLs() -> [URL] {
-        // Only a handful of places can hold the fonts. Enumerating the whole
-        // bundle (including nested frameworks) at launch was unnecessary I/O;
-        // this checks the known locations plus the SwiftPM resource bundle.
-        var directories: [URL] = []
-
-        let sourceRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()   // Design
-            .deletingLastPathComponent()   // SayloApp
-            .appendingPathComponent("Resources", isDirectory: true)
-        directories.append(sourceRoot.appendingPathComponent("Fonts", isDirectory: true))
+        // Check shipped app bundle locations first and stop as soon as fonts
+        // are found so release launches do not touch source paths or scan the
+        // rest of the bundle directory.
+        var candidateDirectories: [URL] = []
 
         if let resourceURL = Bundle.main.resourceURL {
-            directories.append(resourceURL.appendingPathComponent("Fonts", isDirectory: true))
-            directories.append(resourceURL.appendingPathComponent("Resources/Fonts", isDirectory: true))
+            candidateDirectories.append(resourceURL.appendingPathComponent("Fonts", isDirectory: true))
+            candidateDirectories.append(resourceURL.appendingPathComponent("Resources/Fonts", isDirectory: true))
         }
-        directories.append(Bundle.main.bundleURL.appendingPathComponent("Fonts", isDirectory: true))
+
+        if let found = findFontFiles(in: candidateDirectories) {
+            return found
+        }
+
+        var fallbackDirectories: [URL] = [
+            Bundle.main.bundleURL.appendingPathComponent("Fonts", isDirectory: true)
+        ]
 
         // `swift run` keeps copied resources in a sibling *.bundle.
         if let bundles = try? FileManager.default.contentsOfDirectory(
@@ -81,22 +82,34 @@ public enum DesignSystem {
             options: [.skipsHiddenFiles]
         ) {
             for bundle in bundles where bundle.pathExtension == "bundle" {
-                directories.append(bundle.appendingPathComponent("Contents/Resources/Fonts", isDirectory: true))
-                directories.append(bundle.appendingPathComponent("Contents/Resources/Resources/Fonts", isDirectory: true))
+                fallbackDirectories.append(bundle.appendingPathComponent("Contents/Resources/Fonts", isDirectory: true))
+                fallbackDirectories.append(bundle.appendingPathComponent("Contents/Resources/Resources/Fonts", isDirectory: true))
             }
         }
 
-        var files: [URL] = []
+        let sourceRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()   // Design
+            .deletingLastPathComponent()   // SayloApp
+            .appendingPathComponent("Resources/Fonts", isDirectory: true)
+        fallbackDirectories.append(sourceRoot)
+
+        return findFontFiles(in: fallbackDirectories) ?? []
+    }
+
+    private static func findFontFiles(in directories: [URL]) -> [URL]? {
         for directory in directories {
             guard let entries = try? FileManager.default.contentsOfDirectory(
                 at: directory,
                 includingPropertiesForKeys: nil
             ) else { continue }
-            files.append(contentsOf: entries.filter {
+            let fonts = entries.filter {
                 ["ttf", "otf"].contains($0.pathExtension.lowercased())
-            })
+            }
+            if !fonts.isEmpty {
+                return fonts
+            }
         }
-        return files
+        return nil
     }
 
     // MARK: - Typography
