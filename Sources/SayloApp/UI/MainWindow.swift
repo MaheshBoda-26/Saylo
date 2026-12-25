@@ -548,10 +548,14 @@ private struct TimelineRow: View {
         }
     }
 
-    private var timeString: String {
+    private static let timeFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "h:mma"
-        return f.string(from: entry.date).lowercased()
+        return f
+    }()
+
+    private var timeString: String {
+        Self.timeFormatter.string(from: entry.date).lowercased()
     }
 }
 
@@ -847,13 +851,17 @@ struct InsightsContentView: View {
         EntryStats.dayStreak(for: historyStore.entries.map(\.date))
     }
 
-    private var dailyWordCounts: [String: Int] {
+    private static let dayKeyFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private var dailyWordCounts: [String: Int] {
         var totals: [String: Int] = [:]
         for entry in historyStore.entries {
-            totals[f.string(from: entry.date), default: 0] += EntryStats.wordCount(entry.text)
+            totals[Self.dayKeyFormatter.string(from: entry.date), default: 0] += EntryStats.wordCount(entry.text)
         }
         return totals
     }
@@ -927,15 +935,35 @@ private struct UsageHeatmap: View {
     private let gap: CGFloat = DesignSystem.Spacing.s1 - 1
     private let cal = Calendar.current
 
+    private static let keyFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar.current
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private static let monthFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "MMM"
+        return f
+    }()
+
+    private static let displayDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE, d MMM yyyy"
+        return f
+    }()
+
     private struct DayCell: Identifiable {
         let date: Date
         let words: Int
-        var id: Date { Calendar.current.startOfDay(for: date) }
+        var id: Date { date }
     }
 
-    /// Weeks oldest→newest; each is 7 dates, `nil` before the window starts.
-    private var grid: [[DayCell?]] {
-        let today = cal.startOfDay(for: Date())
+    private func grid(today: Date) -> [[DayCell?]] {
         let weekday = cal.component(.weekday, from: today) // 1 = Sunday
         let currentWeekStart = cal.date(byAdding: .day, value: -(weekday - 1), to: today) ?? today
         let firstWeekStart = cal.date(byAdding: .day, value: -7 * (weeks - 1), to: currentWeekStart) ?? currentWeekStart
@@ -954,23 +982,12 @@ private struct UsageHeatmap: View {
     }
 
     private func words(on date: Date) -> Int {
-        dailyWords[key(for: date)] ?? 0
-    }
-
-    private func key(for date: Date) -> String {
-        let f = DateFormatter()
-        f.calendar = cal
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: date)
+        dailyWords[Self.keyFormatter.string(from: date)] ?? 0
     }
 
     /// Month label sits above the first week column of each month, skipped
     /// when it would collide with the previous label.
-    private var monthLabels: [String?] {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "MMM"
+    private func monthLabels(for grid: [[DayCell?]]) -> [String?] {
         let minimumColumnGap = 3
         var lastLabelledColumn = -minimumColumnGap
 
@@ -983,14 +1000,18 @@ private struct UsageHeatmap: View {
             }
             // Only a label that is actually emitted consumes the gap.
             lastLabelledColumn = index
-            return f.string(from: first)
+            return Self.monthFormatter.string(from: first)
         }
     }
 
     var body: some View {
+        let today = cal.startOfDay(for: Date())
+        let currentGrid = grid(today: today)
+        let labels = monthLabels(for: currentGrid)
+
         VStack(alignment: .leading, spacing: DesignSystem.Spacing.s2) {
             HStack(spacing: gap) {
-                ForEach(Array(monthLabels.enumerated()), id: \.offset) { _, label in
+                ForEach(Array(labels.enumerated()), id: \.offset) { _, label in
                     Text(label ?? "")
                         .font(DesignSystem.Typography.mono(DesignSystem.Typography.nano))
                         .foregroundStyle(DesignSystem.Color.muted)
@@ -1010,11 +1031,11 @@ private struct UsageHeatmap: View {
                 }
 
                 HStack(spacing: gap) {
-                    ForEach(Array(grid.enumerated()), id: \.offset) { _, column in
+                    ForEach(Array(currentGrid.enumerated()), id: \.offset) { _, column in
                         VStack(spacing: gap) {
                             ForEach(Array(column.enumerated()), id: \.offset) { _, day in
                                 if let day {
-                                    cellView(day)
+                                    cellView(day, today: today)
                                 } else {
                                     Color.clear.frame(width: cell, height: cell)
                                 }
@@ -1033,9 +1054,9 @@ private struct UsageHeatmap: View {
         return (0..<7).map { String(symbols[$0].prefix(1)) }
     }
 
-    private func cellView(_ day: DayCell) -> some View {
+    private func cellView(_ day: DayCell, today: Date) -> some View {
         let isHovered = hovered?.id == day.id
-        let isFuture = day.date > cal.startOfDay(for: Date())
+        let isFuture = day.date > today
         return RoundedRectangle(cornerRadius: cellRadius)
             .fill(color(for: day))
             .frame(width: cell, height: cell)
@@ -1104,10 +1125,7 @@ private struct UsageHeatmap: View {
     }
 
     private static func displayDate(_ date: Date) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "EEE, d MMM yyyy"
-        return f.string(from: date)
+        displayDateFormatter.string(from: date)
     }
 }
 
