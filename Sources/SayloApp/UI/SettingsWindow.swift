@@ -1,3 +1,4 @@
+import SayloCore
 import SwiftUI
 import DesignSystem
 
@@ -212,7 +213,7 @@ private struct GeneralPane: View {
                         .toggleStyle(SayloToggleStyle())
                         .labelsHidden()
                 }
-                PaperRow(label: "Floating Pill Position", showDivider: false) {
+                PaperRow(label: "Floating Pill Position") {
                     Picker("", selection: $preferencesStore.pillPosition) {
                         ForEach(PillPosition.allCases) { pos in
                             Text(pos.displayName).tag(pos)
@@ -221,6 +222,16 @@ private struct GeneralPane: View {
                     .pickerStyle(.menu)
                     .foregroundStyle(DesignSystem.Color.ink)
                     .frame(width: 180)
+                }
+                PaperRow(label: "Cleanup Level", showDivider: false) {
+                    Picker("", selection: $preferencesStore.selectedCleanupLevel) {
+                        ForEach(CleanupLevel.allCases) { level in
+                            Text(level.displayName).tag(level)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .foregroundStyle(DesignSystem.Color.ink)
+                    .frame(width: 200)
                 }
             }
         }

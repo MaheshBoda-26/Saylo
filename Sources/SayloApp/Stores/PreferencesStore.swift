@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SayloCore
 import SwiftUI
 import os.log
 import ServiceManagement
@@ -63,7 +64,16 @@ public final class PreferencesStore: ObservableObject {
         }
     }
 
+    @AppStorage("cleanupLevel") public var cleanupLevel: String = CleanupLevel.smart.rawValue {
+        didSet { notifyChange() }
+    }
+
     // MARK: - Computed
+
+    public var selectedCleanupLevel: CleanupLevel {
+        get { CleanupLevel(rawValue: cleanupLevel) ?? .smart }
+        set { cleanupLevel = newValue.rawValue }
+    }
 
     public var selectedLanguage: SupportedLanguage {
         get { SupportedLanguage(rawValue: language) ?? .auto }
@@ -141,6 +151,7 @@ public final class PreferencesStore: ObservableObject {
         storeHistory = true
         showFloatingPillAlways = false
         showInDock = true
+        cleanupLevel = CleanupLevel.smart.rawValue
     }
 }
 

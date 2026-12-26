@@ -252,10 +252,13 @@ public final class DictationController: ObservableObject {
             // Apply post-processing corrections
             let processedText = dictionaryStore.applyCorrections(to: transcript.text)
 
-            // Apply text post-processor (capitalization, punctuation, phonetic corrections, context-aware formatting)
+            // Apply text post-processor (fillers, stutters, self-repairs, acronyms,
+            // grammar polish, auto-lists, and context-aware formatting)
+            let cleanupLevel = preferencesStore.selectedCleanupLevel
             let postProcessor = TextPostProcessor(
                 replacements: dictionaryStore.phraseReplacements,
-                removingFillers: true,
+                removingFillers: cleanupLevel != .raw,
+                cleanupLevel: cleanupLevel,
                 appBundleID: appBundleID
             )
             let finalText = postProcessor.process(processedText.corrected)

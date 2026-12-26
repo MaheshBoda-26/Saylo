@@ -57,6 +57,29 @@ import Testing
     #expect(TextPostProcessor(removingFillers: false).process("um hi") == "Um hi.")
 }
 
+@Test func postProcessorSmartCleanupHandlesDiscourseStuttersAndGrammar() {
+    let smart = TextPostProcessor(cleanupLevel: .smart)
+    // Multilingual hesitations + discourse markers + stutters
+    #expect(smart.process("um, you know, I I want to ship this") == "I want to ship this.")
+    #expect(smart.process("oh, uh, basically, it works great") == "It works great.")
+    #expect(smart.process("ähm, euh, let us check the the api") == "Let us check the API.")
+    // Content word "like" stays intact
+    #expect(smart.process("I like swiftui on macos") == "I like SwiftUI on macOS.")
+    // Contractions, standalone "i", and a/an agreement
+    #expect(smart.process("i dont think im wrong about a apple") == "I don't think I'm wrong about an apple.")
+    // Self-repair cue
+    #expect(smart.process("meet at 2, wait no, 3") == "Meet at 3.")
+    // Auto-numbered list
+    let listOut = smart.process("things to do first check the api second update the ui third push the pr")
+    #expect(listOut == "Things to do:\n1. Check the API.\n2. Update the UI.\n3. Push the PR.")
+    // Spoken formatting commands
+    #expect(smart.process("hello new line world") == "Hello\nWorld.")
+    // Context-aware punctuation: chat skips trailing period on short messages
+    #expect(TextPostProcessor(cleanupLevel: .smart, appBundleID: "com.tinyspeck.slackmacgap").process("sounds good thanks") == "Sounds good thanks")
+    // Code context skips trailing period
+    #expect(TextPostProcessor(cleanupLevel: .smart, appBundleID: "com.apple.dt.Xcode").process("run build") == "Run build")
+}
+
 // MARK: - Corrections
 
 /// The regression this guards: a "word" entry maps a phrase onto itself, and the
